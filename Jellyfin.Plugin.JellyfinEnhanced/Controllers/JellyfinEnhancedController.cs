@@ -1806,6 +1806,61 @@ namespace Jellyfin.Plugin.JellyfinEnhanced.Controllers
             return ProxyJellyseerrRequest("/api/v1/music/request", HttpMethod.Post, requestBody.ToString());
         }
 
+        // Book/audiobook search/discover/request. Thin proxies to the
+        // Seerr-side /api/v1/books/* endpoints (a Seerr patch of its own --
+        // see michaelcobb/seerr's server/routes/books.ts -- that resolves
+        // authors via Open Library and requests them by handing them to the
+        // connected Readarr server). Mirrors the music/* endpoints above,
+        // but simpler: no resolve/resolve-album equivalents, since Open
+        // Library search returns a usable author name + id directly, with
+        // no Deezer-style fuzzy "pending" match needing a later lookup.
+        [HttpGet("jellyseerr/books/search")]
+        [Authorize]
+        public Task<IActionResult> JellyseerrBookSearch([FromQuery] string? query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return Task.FromResult<IActionResult>(BadRequest(new
+                {
+                    error = true,
+                    code = "missing_query",
+                    message = "Search query is required."
+                }));
+            }
+            if (query.Length > 256)
+            {
+                var cut = 256;
+                if (cut > 0 && char.IsHighSurrogate(query[cut - 1])) cut--;
+                query = query.Substring(0, cut);
+            }
+
+            return ProxyJellyseerrRequest($"/api/v1/books/search?query={Uri.EscapeDataString(query)}", HttpMethod.Get);
+        }
+
+        [HttpGet("jellyseerr/books/author/{olid}")]
+        [Authorize]
+        public Task<IActionResult> JellyseerrBookAuthor(string olid)
+        {
+            if (string.IsNullOrWhiteSpace(olid))
+            {
+                return Task.FromResult<IActionResult>(BadRequest(new
+                {
+                    error = true,
+                    code = "missing_olid",
+                    message = "An Open Library author id is required."
+                }));
+            }
+
+            return ProxyJellyseerrRequest($"/api/v1/books/author/{Uri.EscapeDataString(olid)}", HttpMethod.Get);
+        }
+
+        [HttpPost("jellyseerr/books/request")]
+        [Authorize]
+        public Task<IActionResult> JellyseerrBookRequest([FromBody] JsonElement requestBody)
+        {
+            return ProxyJellyseerrRequest("/api/v1/books/request", HttpMethod.Post, requestBody.ToString());
+        }
+
         [HttpGet("jellyseerr/sonarr")]
         [Authorize]
         public Task<IActionResult> GetSonarrInstances()

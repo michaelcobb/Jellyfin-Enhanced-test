@@ -405,6 +405,56 @@
     };
 
     /**
+     * Searches Open Library (via the Seerr books patch) for authors.
+     * Simpler than musicSearch: Open Library search only matches authors
+     * (no album/song-equivalent fan-out), so there's no "full" option here.
+     * @param {string} query
+     * @param {object} [options] - Optional settings (signal, skipCache).
+     * @returns {Promise<{results: Array<{olid:string,name:string,birthDate?:string,topWork?:string,workCount?:number,imageUrl?:string}>}>}
+     */
+    api.bookSearch = async function(query, options = {}) {
+        try {
+            return await get(`/books/search?query=${encodeURIComponent(query)}`, options);
+        } catch (error) {
+            if (error.name === 'AbortError') throw error;
+            console.error('%s Book search failed for query "%s":', logPrefix, query, error);
+            return { results: [] };
+        }
+    };
+
+    /**
+     * Fetches an author's bio/bibliography and whether it's already in
+     * Readarr.
+     * @param {string} olid - Open Library author id.
+     * @returns {Promise<object|null>}
+     */
+    api.fetchBookAuthor = async function(olid) {
+        try {
+            return await get(`/books/author/${encodeURIComponent(olid)}`);
+        } catch (error) {
+            console.error('%s Failed to fetch author %s:', logPrefix, olid, error);
+            return null;
+        }
+    };
+
+    /**
+     * Requests an author (their whole bibliography) or, with title, just
+     * one book: Seerr looks the author/book up in Readarr by name/title
+     * text (there's no shared id space the way MusicBrainz ids double as
+     * Lidarr's own -- see server/routes/books.ts's header comment) and
+     * adds/monitors either the whole author or that book's series there.
+     * Throws on failure -- callers should catch and surface a toast, same
+     * as requestArtist.
+     * @param {string} authorName
+     * @param {string} [title] - An Open Library work title, to request
+     *   just that one book (and its series) instead of the whole author.
+     * @returns {Promise<any>}
+     */
+    api.requestBook = async function(authorName, title) {
+        return post('/books/request', title ? { authorName, title } : { authorName });
+    };
+
+    /**
      * Fetches collection information for a movie from TMDB via proxy
      * @param {number} tmdbId
      * @returns {Promise<{id:number,name:string,posterPath?:string,backdropPath?:string}|null>}

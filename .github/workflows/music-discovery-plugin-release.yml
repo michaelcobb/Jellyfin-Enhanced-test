@@ -1,9 +1,11 @@
 name: Build & publish music-discovery plugin release
 
 # This fork carries music discovery (an artist search row + detail modal +
-# Lidarr requesting, mirroring the movie/show Seerr integration) on top of
-# upstream Jellyfin Enhanced. It has no upstream release pipeline of its own
-# to piggyback on for this branch, so this workflow builds the plugin,
+# Lidarr requesting, mirroring the movie/show Seerr integration) AND book/
+# audiobook discovery (an author search row + detail modal + Readarr
+# requesting, the same shape -- see books.js) on top of upstream Jellyfin
+# Enhanced. It has no upstream release pipeline of its own to piggyback on
+# for this branch, so this workflow builds the plugin,
 # attaches it to a GitHub Release on this fork, and republishes this repo's
 # manifest.json with an entry pointing at that release -- so a friend can add
 # this repo's raw manifest.json URL as a Jellyfin plugin repository and
@@ -78,8 +80,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: music-discovery-${{ steps.ver.outputs.version }}
-          name: Music discovery build ${{ steps.ver.outputs.version }}
-          body: Automated build of the feature/music-discovery branch (artist search, detail modal, Lidarr requesting).
+          name: Music + books discovery build ${{ steps.ver.outputs.version }}
+          body: Automated build of the feature/music-discovery branch (artist/author search, detail modal, Lidarr/Readarr requesting).
           files: Jellyfin.Plugin.JellyfinEnhanced_music-discovery.zip
 
       - name: Update manifest.json
@@ -95,7 +97,7 @@ jobs:
               data = json.load(f)
 
           entry = {
-              "changelog": "Custom build with music discovery added to the Seerr integration: artist search, a detail modal, and one-click Lidarr requesting.",
+              "changelog": "Custom build with music AND book/audiobook discovery added to the Seerr integration: artist/author search, a detail modal, and one-click Lidarr/Readarr requesting.",
               "targetAbi": "12.0.0.0",
               "version": os.environ["BUILD_VERSION"],
               "sourceUrl": os.environ["SOURCE_URL"],

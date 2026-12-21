@@ -224,6 +224,8 @@
         // from a mutation observer -- so there's nothing here for React's
         // own reconciliation of the page to collide with.
         const existingMusicSection = searchPage.querySelector('.je-music-search-section');
+        // Same carry-over, for books.js's own independently-debounced row.
+        const existingBooksSection = searchPage.querySelector('.je-books-search-section');
 
         searchPage.querySelectorAll('.jellyseerr-section').forEach(section => section.remove());
 
@@ -231,6 +233,9 @@
 
         if (existingMusicSection) {
             sectionToInject.querySelector('.je-music-slot')?.appendChild(existingMusicSection);
+        }
+        if (existingBooksSection) {
+            sectionToInject.querySelector('.je-books-slot')?.appendChild(existingBooksSection);
         }
 
         const primaryCardTypes = ['movie', 'series'];
@@ -453,6 +458,11 @@
         const musicSlot = document.createElement('div');
         musicSlot.className = 'je-music-slot';
         section.appendChild(musicSlot);
+
+        // Same mount point, for books.js's own row.
+        const booksSlot = document.createElement('div');
+        booksSlot.className = 'je-books-slot';
+        section.appendChild(booksSlot);
 
         return section;
     }
