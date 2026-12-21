@@ -690,6 +690,7 @@
     "books_bibliography": "Bibliography",
     "books_stat_born": "Born",
     "books_stat_books": "Books",
+    "books_match_book": "Book",
     "header_random_item": "Random item",
     "header_more_actions": "More from Jellyfin Enhanced",
     "header_more_title": "More from JE",

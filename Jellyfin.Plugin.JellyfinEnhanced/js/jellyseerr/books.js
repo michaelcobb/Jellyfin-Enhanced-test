@@ -609,7 +609,17 @@
         overview.innerHTML = `<div class="content">${JE.escapeHtml(t('books_card_overview', 'Discovered via Open Library'))}</div>`;
         state.overview = overview;
         state.cardScalable.appendChild(overview);
-        state.button = buildRequestButton(() => ({ authorName: state.author.name }));
+        // A card that matched by book title (see books.ts's /search route)
+        // requests just that one book (and its series, server-side) rather
+        // than the whole author -- same reasoning as music.js's
+        // isAlbumRequest for an album/song match.
+        const isBookMatch = state.author.matchType === 'book' && state.author.matchTitle;
+        state.button = buildRequestButton(
+            () => isBookMatch
+                ? { authorName: state.author.name, title: state.author.matchTitle }
+                : { authorName: state.author.name },
+            { label: isBookMatch ? t('books_request_book_button', 'Request Book') : undefined }
+        );
         overview.appendChild(state.button);
     }
 
@@ -719,8 +729,17 @@
         const posterUrl = isSafeAuthorImageUrl(author.imageUrl) ? author.imageUrl : noPosterUrl();
         // Same meta row shape ui-cards.js's/music.js's cards use (Seerr icon
         // + year) -- the author's birth year when Open Library has one,
-        // "N/A" otherwise.
-        const year = author.birthDate || t('books_meta_na', 'N/A');
+        // "N/A" otherwise. The server's /search now also matches by book
+        // title, not just author name (see books.ts's mergeMusicSearchResults-
+        // style merge) -- an author can show up here because one of their
+        // books matched, not their own name. When that's why this card is
+        // here, say so (e.g. "Book: The Phoenix Project") instead of
+        // silently showing an author whose name has nothing to do with what
+        // was typed.
+        const matchContext = author.matchType === 'book' && author.matchTitle
+            ? `${t('books_match_book', 'Book')}: ${author.matchTitle}`
+            : null;
+        const year = matchContext || author.birthDate || t('books_meta_na', 'N/A');
         card.innerHTML = `
             <div class="cardBox cardBox-bottompadded">
                 <div class="cardScalable">
