@@ -726,7 +726,15 @@
         const card = document.createElement('div');
         card.className = 'card overflowPortraitCard card-hoverable card-withuserdata jellyseerr-card';
         card.setAttribute('data-olid', author.olid);
-        const posterUrl = isSafeAuthorImageUrl(author.imageUrl) ? author.imageUrl : noPosterUrl();
+        // A card that matched by book title shows that book's own cover
+        // (matchCoverUrl, from Open Library's work-search doc -- see
+        // books.ts) instead of the author's headshot, when one is
+        // available -- falls back to the author photo, then the shared
+        // "no poster" placeholder, same chain music.js's fallbackImageUrl
+        // feeds into for a song match's Deezer artist photo.
+        const posterUrl = isSafeAuthorImageUrl(author.matchCoverUrl)
+            ? author.matchCoverUrl
+            : isSafeAuthorImageUrl(author.imageUrl) ? author.imageUrl : noPosterUrl();
         // Same meta row shape ui-cards.js's/music.js's cards use (Seerr icon
         // + year) -- the author's birth year when Open Library has one,
         // "N/A" otherwise. The server's /search now also matches by book
