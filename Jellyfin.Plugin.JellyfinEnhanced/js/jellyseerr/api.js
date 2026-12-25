@@ -442,16 +442,17 @@
      * one book: Seerr looks the author/book up in Readarr by name/title
      * text (there's no shared id space the way MusicBrainz ids double as
      * Lidarr's own -- see server/routes/books.ts's header comment) and
-     * adds/monitors either the whole author or that book's series there.
+     * adds/monitors the whole author, that book, or that book's series.
      * Throws on failure -- callers should catch and surface a toast, same
      * as requestArtist.
      * @param {string} authorName
      * @param {string} [title] - An Open Library work title, to request
-     *   just that one book (and its series) instead of the whole author.
+     *   just that one book instead of the whole author.
+     * @param {boolean} [series] - With title: request its whole series.
      * @returns {Promise<any>}
      */
-    api.requestBook = async function(authorName, title) {
-        return post('/books/request', title ? { authorName, title } : { authorName });
+    api.requestBook = async function(authorName, title, series = false) {
+        return post('/books/request', title ? { authorName, title, series } : { authorName });
     };
 
     /**

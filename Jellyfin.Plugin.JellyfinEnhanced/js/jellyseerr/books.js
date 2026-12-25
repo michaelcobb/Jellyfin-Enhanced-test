@@ -68,7 +68,7 @@
             .je-books-request-dropdown[data-open="true"] .je-books-dropdown-caret { transform: rotate(180deg); }
             .je-books-request-dropdown-menu {
                 position: absolute; top: calc(100% + 0.4em); left: 0; z-index: 10000;
-                min-width: 18em; max-width: 24em; max-height: 18em; overflow-y: auto;
+                width: min(26em, 85vw); max-height: 18em; overflow-y: auto;
                 background: #1a1a1a; border: 1px solid rgba(255,255,255,0.12);
                 border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
                 padding: 0.3em 0;
@@ -84,6 +84,17 @@
             .je-books-dropdown-item-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .je-books-dropdown-item-year { flex: 0 0 auto; opacity: 0.6; font-size: 0.85em; }
             .je-books-dropdown-item-status { flex: 0 0 auto; opacity: 0.75; font-size: 0.8em; white-space: nowrap; }
+            /* A book row holds its own buttons, so unlike "Request All Books"
+               the row itself isn't clickable. */
+            div.je-books-dropdown-item { cursor: default; box-sizing: border-box; }
+            div.je-books-dropdown-item:hover { background: none; }
+            .je-books-dropdown-actions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.3em; }
+            .je-books-dropdown-action {
+                padding: 0.35em 0.7em; border: none; border-radius: 4px; color: #fff;
+                background: rgba(255,255,255,0.14); font-size: 0.8em; cursor: pointer; white-space: nowrap;
+            }
+            .je-books-dropdown-action:hover:not(:disabled), .je-books-dropdown-action:focus-visible { background: rgba(255,255,255,0.28); }
+            .je-books-dropdown-action:disabled { cursor: default; opacity: 0.55; }
             .je-books-dropdown-divider { height: 1px; margin: 0.3em 0.6em; background: rgba(255,255,255,0.12); }
         `;
         document.head.appendChild(style);
@@ -144,7 +155,7 @@
      * Mirrors music.js's runDropdownRequest.
      * @param {HTMLButtonElement} itemEl
      * @param {HTMLElement} statusEl
-     * @param {{authorName: string, title?: string}} ids
+     * @param {{authorName: string, title?: string, series?: boolean}} ids
      * @param {string} idleLabel
      * @param {string} successToast
      * @returns {Promise<boolean>}
@@ -153,7 +164,7 @@
         itemEl.disabled = true;
         if (statusEl) statusEl.textContent = t('books_requesting', 'Requesting…');
         try {
-            await JE.jellyseerrAPI.requestBook(ids.authorName, ids.title);
+            await JE.jellyseerrAPI.requestBook(ids.authorName, ids.title, ids.series);
             if (statusEl) statusEl.textContent = t('books_requested_button', 'Already Requested');
             JE.toast(successToast, 3000);
             return true;
@@ -170,11 +181,9 @@
      * The author modal's "Request" control. A plain whole-author
      * buildRequestButton when there's no bibliography to pick from;
      * otherwise a dropdown whose top entry requests the whole author
-     * ("Request All Books") and whose remaining entries request one book
-     * each (which, server-side, expands to that book's whole series when
-     * Readarr's metadata says it has one -- see
-     * server/routes/books.ts's applySeriesOnlyMonitoring). Mirrors
-     * music.js's buildArtistRequestDropdown.
+     * ("Request All Books") and whose remaining entries each request one
+     * book, or -- when Readarr knows it belongs to one -- its whole series.
+     * Mirrors music.js's buildArtistRequestDropdown.
      * @param {Object} author - As returned by fetchBookAuthor (includes
      *   works, each with id/title/firstPublishDate/alreadyAdded/seriesTitle).
      * @returns {HTMLElement}
@@ -223,6 +232,10 @@
             wrap.setAttribute('data-open', 'true');
             toggle.setAttribute('aria-expanded', 'true');
             setMountOverflow('visible');
+            // On a narrow screen, move left until the row buttons fit.
+            menu.style.left = '0';
+            const overflow = menu.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
+            if (overflow > 0) menu.style.left = `${-overflow}px`;
         }
         toggle.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -258,6 +271,8 @@
             );
             if (ok) {
                 allItem.disabled = true;
+                works.forEach((w) => { w.alreadyAdded = true; });
+                redrawAll();
                 toggle.classList.remove('jellyseerr-button-request');
                 toggle.classList.add('jellyseerr-button-pending');
                 toggle.innerHTML = `${icons.pending || icons.requested || ''}<span>${t('books_requested_button', 'Already Requested')}</span>` +
@@ -270,11 +285,15 @@
         divider.className = 'je-books-dropdown-divider';
         menu.appendChild(divider);
 
+        // One request can change several rows (a series request covers its
+        // other books too), so every row redraws its buttons from works.
+        const redraws = [];
+        const redrawAll = () => redraws.forEach((redraw) => redraw());
+        const seriesOf = (work) => works.filter((w) => w.seriesTitle === work.seriesTitle);
+
         works.forEach((work) => {
-            const item = document.createElement('button');
-            item.type = 'button';
+            const item = document.createElement('div');
             item.className = 'je-books-dropdown-item';
-            item.disabled = work.alreadyAdded;
 
             const title = document.createElement('span');
             title.className = 'je-books-dropdown-item-title';
@@ -291,26 +310,47 @@
                 item.appendChild(yearEl);
             }
 
-            const status = document.createElement('span');
-            status.className = 'je-books-dropdown-item-status';
-            status.textContent = work.alreadyAdded
-                ? t('books_requested_button', 'Already Requested')
-                : (work.seriesTitle
-                    ? t('books_request_series_button', 'Request Series')
-                    : t('books_request_book_button', 'Request Book'));
-            item.appendChild(status);
+            const actions = document.createElement('div');
+            actions.className = 'je-books-dropdown-actions';
+            item.appendChild(actions);
 
-            item.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                if (item.disabled) return;
-                await runDropdownRequest(
-                    item, status, { authorName: author.name, title: work.title },
-                    work.seriesTitle
-                        ? t('books_request_series_button', 'Request Series')
-                        : t('books_request_book_button', 'Request Book'),
-                    t('books_request_book_success', 'Book requested!')
-                );
-            });
+            const addAction = (label, series) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'je-books-dropdown-action';
+                btn.textContent = label;
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (btn.disabled) return;
+                    const ok = await runDropdownRequest(
+                        btn, btn, { authorName: author.name, title: work.title, series }, label,
+                        series
+                            ? t('books_request_series_success', 'Series requested!')
+                            : t('books_request_book_success', 'Book requested!')
+                    );
+                    if (!ok) return;
+                    (series ? seriesOf(work) : [work]).forEach((w) => { w.alreadyAdded = true; });
+                    redrawAll();
+                });
+                actions.appendChild(btn);
+            };
+
+            const redraw = () => {
+                actions.textContent = '';
+                if (work.alreadyAdded) {
+                    const status = document.createElement('span');
+                    status.className = 'je-books-dropdown-item-status';
+                    status.textContent = t('books_requested_button', 'Already Requested');
+                    actions.appendChild(status);
+                } else {
+                    addAction(t('books_request_book_button', 'Request Book'), false);
+                }
+                if (work.seriesTitle && !seriesOf(work).every((w) => w.alreadyAdded)) {
+                    addAction(t('books_request_series_button', 'Request Series'), true);
+                }
+            };
+            redraws.push(redraw);
+            redraw();
             menu.appendChild(item);
         });
 
@@ -610,8 +650,7 @@
         state.overview = overview;
         state.cardScalable.appendChild(overview);
         // A card that matched by book title (see books.ts's /search route)
-        // requests just that one book (and its series, server-side) rather
-        // than the whole author -- same reasoning as music.js's
+        // requests just that one book rather than the whole author -- same reasoning as music.js's
         // isAlbumRequest for an album/song match.
         const isBookMatch = state.author.matchType === 'book' && state.author.matchTitle;
         state.button = buildRequestButton(
