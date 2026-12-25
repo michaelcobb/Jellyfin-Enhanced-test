@@ -658,7 +658,7 @@
             () => isBookMatch
                 ? { authorName: state.author.name, title: state.author.matchTitle, series: true }
                 : { authorName: state.author.name },
-            { label: isBookMatch ? t('books_request_with_series_button', 'Request + Series') : undefined }
+            { label: isBookMatch ? t('books_request_series_button', 'Request Series') : undefined }
         );
         overview.appendChild(state.button);
     }

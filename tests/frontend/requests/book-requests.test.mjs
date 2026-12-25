@@ -79,7 +79,7 @@ test('Request Series asks for the series and marks all its books', async t => {
 test('a book found by title is requested with its series from the search card', async t => {
   const a = await openAuthor(t, works(), { matchType: 'book', matchTitle: 'The Unicorn Project' });
   const button = a.card.querySelector('.jellyseerr-request-button');
-  assert.equal(button.textContent, 'Request + Series');
+  assert.equal(button.textContent, 'Request Series');
   button.click();
   await new Promise(r => setTimeout(r, 20));
   assert.deepEqual(plain(a.requests), [['Gene Kim', 'The Unicorn Project', true]]);
