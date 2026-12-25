@@ -107,7 +107,7 @@
      * directly on search-row cards. Unlike music.js's buildRequestButton,
      * there's no lazy id resolution step -- authorName/title are known the
      * moment a search result exists, so `resolve` just packages them.
-     * @param {function(): {authorName: string, title?: string}} resolve
+     * @param {function(): {authorName: string, title?: string, series?: boolean}} resolve
      * @param {{alreadyAdded?: boolean, label?: string}} [opts]
      * @returns {HTMLButtonElement}
      */
@@ -128,14 +128,14 @@
             btn.disabled = true;
             btn.innerHTML = `<span>${t('books_requesting', 'Requesting…')}</span><span class="jellyseerr-button-spinner"></span>`;
             try {
-                const { authorName, title } = resolve();
-                await JE.jellyseerrAPI.requestBook(authorName, title);
+                const { authorName, title, series } = resolve();
+                await JE.jellyseerrAPI.requestBook(authorName, title, series);
                 btn.classList.remove('jellyseerr-button-request');
                 btn.classList.add('jellyseerr-button-pending');
                 btn.innerHTML = `${icons.pending || icons.requested || ''}<span>${t('books_requested_button', 'Already Requested')}</span>`;
                 JE.toast(t(
-                    title ? 'books_request_book_success' : 'books_request_success',
-                    title ? 'Book requested!' : 'Author requested!'
+                    title ? 'books_request_with_series_success' : 'books_request_success',
+                    title ? 'Book requested, along with its series if it has one!' : 'Author requested!'
                 ), 3000);
             } catch (error) {
                 console.error('🪼 Jellyfin Enhanced: Books: request failed:', error);
@@ -650,14 +650,15 @@
         state.overview = overview;
         state.cardScalable.appendChild(overview);
         // A card that matched by book title (see books.ts's /search route)
-        // requests just that one book rather than the whole author -- same reasoning as music.js's
-        // isAlbumRequest for an album/song match.
+        // requests that book and the rest of its series, if it's in one,
+        // rather than the whole author. The author modal has the choice of
+        // just the one book.
         const isBookMatch = state.author.matchType === 'book' && state.author.matchTitle;
         state.button = buildRequestButton(
             () => isBookMatch
-                ? { authorName: state.author.name, title: state.author.matchTitle }
+                ? { authorName: state.author.name, title: state.author.matchTitle, series: true }
                 : { authorName: state.author.name },
-            { label: isBookMatch ? t('books_request_book_button', 'Request Book') : undefined }
+            { label: isBookMatch ? t('books_request_with_series_button', 'Request + Series') : undefined }
         );
         overview.appendChild(state.button);
     }

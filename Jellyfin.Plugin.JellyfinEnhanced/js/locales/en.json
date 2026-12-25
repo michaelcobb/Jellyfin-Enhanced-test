@@ -680,6 +680,8 @@
     "books_request_book_button": "Request Book",
     "books_request_series_button": "Request Series",
     "books_request_series_success": "Series requested!",
+    "books_request_with_series_button": "Request + Series",
+    "books_request_with_series_success": "Book requested, along with its series if it has one!",
     "books_request_book_success": "Book requested!",
     "books_request_all_books": "Request All Books",
     "books_discover_title": "Discover Books on Seerr",
